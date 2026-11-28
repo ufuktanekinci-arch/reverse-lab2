@@ -96,7 +96,7 @@ ReverseLabAudioProcessorEditor::ReverseLabAudioProcessorEditor(
         juce::StringArray filesToDrag;
         filesToDrag.add(renderedFile.getFullPathName());
 
-        const bool dragStarted = performExternalDragDropOfFiles(filesToDrag, false);
+        const bool dragStarted = juce::DragAndDropContainer::performExternalDragDropOfFiles(filesToDrag, false, this);
         statusLabel.setText(dragStarted
             ? "DRAG THE WAV INTO THE FL STUDIO PLAYLIST"
             : "RENDERED - TRY DRAGGING AGAIN",
