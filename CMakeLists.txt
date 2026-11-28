@@ -18,7 +18,10 @@ juce_add_plugin(ReverseLab
     PLUGIN_CODE RvLb
     FORMATS VST3
     PRODUCT_NAME "ReverseLab"
+    VST3_CATEGORIES Fx
 )
+
+juce_generate_juce_header(ReverseLab)
 
 target_sources(ReverseLab PRIVATE
     PluginProcessor.cpp
@@ -27,4 +30,9 @@ target_sources(ReverseLab PRIVATE
 
 target_link_libraries(ReverseLab PRIVATE
     juce::juce_audio_utils
+)
+
+target_compile_definitions(ReverseLab PRIVATE
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
 )
