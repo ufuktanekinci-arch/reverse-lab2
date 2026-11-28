@@ -1,3 +1,4 @@
+
 #pragma once
 #include <JuceHeader.h>
 
@@ -32,12 +33,19 @@ public:
 
     juce::AudioProcessorValueTreeState parameters;
 
+    static juce::AudioProcessorValueTreeState::ParameterLayout
+        createParameterLayout();
+
 private:
     juce::Reverb reverb;
     juce::AudioBuffer<float> delayBuffer;
+
     int delayPosition = 0;
     double currentSampleRate = 44100.0;
+    double lfoPhase = 0.0;
+
     float lowState[2] = { 0.0f, 0.0f };
+    float highState[2] = { 0.0f, 0.0f };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ReverseLabAudioProcessor)
 };
