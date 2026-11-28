@@ -21,6 +21,8 @@ private:
 
     juce::ComboBox modeBox;
     juce::Slider intensitySlider;
+    juce::TextButton renderButton { "RENDER + DRAG TO FL" };
+    juce::Label statusLabel;
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>
         modeAttachment;
