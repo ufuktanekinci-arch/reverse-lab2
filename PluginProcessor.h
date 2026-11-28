@@ -36,12 +36,19 @@ public:
 
     juce::AudioProcessorValueTreeState parameters;
 
+    // Captures the latest vocal audio and renders a reverse-reverb WAV.
+    bool renderCapturedAudioToFile(juce::File& outputFile);
+
     static juce::AudioProcessorValueTreeState::ParameterLayout
         createParameterLayout();
 
 private:
     juce::Reverb reverb;
     juce::AudioBuffer<float> delayBuffer;
+    juce::AudioBuffer<float> captureBuffer;
+    juce::CriticalSection captureLock;
+    int captureWritePosition = 0;
+    int captureSamplesWritten = 0;
 
     int delayPosition = 0;
     double currentSampleRate = 44100.0;
