@@ -4,11 +4,15 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: windows-latest
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -29,3 +33,4 @@ jobs:
         with:
           name: ReverseLab-Windows-VST3
           path: build/ReverseLab_artefacts/Release/VST3/
+          if-no-files-found: error
