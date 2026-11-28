@@ -76,6 +76,40 @@ ReverseLabAudioProcessorEditor::ReverseLabAudioProcessorEditor(
     intensityAttachment =
         std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(
             audioProcessor.parameters, "INTENSITY", intensitySlider);
+
+    renderButton.setColour(juce::TextButton::buttonColourId,
+                           juce::Colour(0xff8e61d5));
+    renderButton.setColour(juce::TextButton::textColourOffId,
+                           juce::Colours::white);
+    renderButton.setColour(juce::TextButton::buttonOnColourId,
+                           juce::Colour(0xffa879ff));
+    renderButton.onClick = [this]
+    {
+        juce::File renderedFile;
+        if (!audioProcessor.renderCapturedAudioToFile(renderedFile))
+        {
+            statusLabel.setText("PLAY VOCALS FIRST - THEN RENDER",
+                                juce::dontSendNotification);
+            return;
+        }
+
+        juce::StringArray filesToDrag;
+        filesToDrag.add(renderedFile.getFullPathName());
+
+        const bool dragStarted = performExternalDragDropOfFiles(filesToDrag, false);
+        statusLabel.setText(dragStarted
+            ? "DRAG THE WAV INTO THE FL STUDIO PLAYLIST"
+            : "RENDERED - TRY DRAGGING AGAIN",
+            juce::dontSendNotification);
+    };
+    addAndMakeVisible(renderButton);
+
+    statusLabel.setText("CAPTURES THE LAST 2 SECONDS OF VOCALS",
+                        juce::dontSendNotification);
+    statusLabel.setFont(juce::Font(10.0f));
+    statusLabel.setColour(juce::Label::textColourId,
+                          juce::Colour(0xffc7b7e8));
+    addAndMakeVisible(statusLabel);
 }
 
 void ReverseLabAudioProcessorEditor::paint(juce::Graphics& g)
@@ -93,7 +127,7 @@ void ReverseLabAudioProcessorEditor::paint(juce::Graphics& g)
 
     g.setColour(juce::Colour(0xffa99bc9));
     g.setFont(11.0f);
-    g.drawText("SHAPE YOUR VOCALS", 35, 310, 200, 18,
+    g.drawText("CAPTURE  /  REVERSE REVERB  /  DRAG", 35, 330, 300, 18,
                juce::Justification::left);
 }
 
@@ -105,4 +139,6 @@ void ReverseLabAudioProcessorEditor::resized()
     modeBox.setBounds(40, 153, 230, 42);
     intensityLabel.setBounds(330, 125, 150, 22);
     intensitySlider.setBounds(315, 145, 160, 155);
+    renderButton.setBounds(40, 225, 230, 48);
+    statusLabel.setBounds(40, 280, 430, 24);
 }
