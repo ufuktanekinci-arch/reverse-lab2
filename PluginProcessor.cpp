@@ -47,6 +47,14 @@ void ReverseLabAudioProcessor::prepareToPlay(double sampleRate, int)
 {
     currentSampleRate = sampleRate;
 
+    {
+        const juce::ScopedLock lock(captureLock);
+        captureBuffer.setSize(2, juce::jmax(1, (int) (sampleRate * 2.0)));
+        captureBuffer.clear();
+        captureWritePosition = 0;
+        captureSamplesWritten = 0;
+    }
+
     delayBuffer.setSize(2, juce::jmax(1, (int)(sampleRate * 0.25)));
     delayBuffer.clear();
 
@@ -88,6 +96,25 @@ void ReverseLabAudioProcessor::processBlock(
 
     const int channels = juce::jmin(buffer.getNumChannels(), 2);
     const int samples = buffer.getNumSamples();
+
+    // Keep a rolling two-second copy of the incoming vocal signal.
+    {
+        const juce::ScopedLock lock(captureLock);
+        const int capacity = captureBuffer.getNumSamples();
+        if (capacity > 0)
+        {
+            for (int i = 0; i < samples; ++i)
+            {
+                const float left = buffer.getSample(0, i);
+                const float right = buffer.getNumChannels() > 1
+                    ? buffer.getSample(1, i) : left;
+                captureBuffer.setSample(0, captureWritePosition, left);
+                captureBuffer.setSample(1, captureWritePosition, right);
+                captureWritePosition = (captureWritePosition + 1) % capacity;
+                captureSamplesWritten = juce::jmin(capacity, captureSamplesWritten + 1);
+            }
+        }
+    }
 
     const int mode = (int)parameters.getRawParameterValue("MODE")->load();
     const float intensity =
@@ -234,6 +261,76 @@ void ReverseLabAudioProcessor::processBlock(
 
     for (int ch = channels; ch < buffer.getNumChannels(); ++ch)
         buffer.clear(ch, 0, samples);
+}
+
+
+bool ReverseLabAudioProcessor::renderCapturedAudioToFile(juce::File& outputFile)
+{
+    juce::AudioBuffer<float> rendered;
+    int numSamples = 0;
+
+    {
+        const juce::ScopedLock lock(captureLock);
+        numSamples = captureSamplesWritten;
+        if (numSamples < (int) (currentSampleRate * 0.20))
+            return false;
+
+        rendered.setSize(2, numSamples);
+        const int capacity = captureBuffer.getNumSamples();
+        const int start = (captureWritePosition - numSamples + capacity) % capacity;
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const int sourceIndex = (start + i) % capacity;
+            rendered.setSample(0, i, captureBuffer.getSample(0, sourceIndex));
+            rendered.setSample(1, i, captureBuffer.getSample(1, sourceIndex));
+        }
+    }
+
+    // Reverse the captured phrase, add reverb, then reverse it back.
+    for (int channel = 0; channel < 2; ++channel)
+        rendered.reverse(channel, 0, numSamples);
+
+    juce::Reverb reverseReverb;
+    juce::Reverb::Parameters reverbParameters;
+    const float intensity = parameters.getRawParameterValue("INTENSITY")->load();
+    reverbParameters.roomSize = 0.88f;
+    reverbParameters.damping = 0.22f;
+    reverbParameters.wetLevel = 0.9f;
+    reverbParameters.dryLevel = 0.12f;
+    reverbParameters.width = 1.0f;
+    reverbParameters.freezeMode = 0.0f;
+    reverseReverb.setParameters(reverbParameters);
+
+    reverseReverb.processStereo(
+        rendered.getWritePointer(0),
+        rendered.getWritePointer(1),
+        numSamples);
+
+    for (int channel = 0; channel < 2; ++channel)
+    {
+        rendered.reverse(channel, 0, numSamples);
+        for (int i = 0; i < numSamples; ++i)
+            rendered.setSample(channel, i,
+                rendered.getSample(channel, i) * (0.35f + intensity * 0.65f));
+    }
+
+    outputFile = juce::File::getSpecialLocation(juce::File::tempDirectory)
+        .getChildFile("ReverseLab_" + juce::Uuid().toString() + ".wav");
+
+    juce::WavAudioFormat wavFormat;
+    auto outputStream = outputFile.createOutputStream();
+    if (outputStream == nullptr)
+        return false;
+
+    std::unique_ptr<juce::AudioFormatWriter> writer(
+        wavFormat.createWriterFor(outputStream.get(), currentSampleRate,
+                                  2, 24, {}, 0));
+    if (writer == nullptr)
+        return false;
+
+    outputStream.release();
+    return writer->writeFromAudioSampleBuffer(rendered, 0, numSamples);
 }
 
 juce::AudioProcessorEditor* ReverseLabAudioProcessor::createEditor()
