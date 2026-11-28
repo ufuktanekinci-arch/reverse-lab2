@@ -1,0 +1,16 @@
+name: Build ReverseLab VST3
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show project files
+        run: Get-ChildItem -Recurse -File
+        shell: pwsh
