@@ -1,0 +1,25 @@
+name: Build ReverseLab VST3
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S . -B build -A x64
+      - name: Build VST3
+        run: cmake --build build --config Release --target ReverseLab_VST3
+      - name: Package
+        shell: pwsh
+        run: |
+          $p = Get-ChildItem -Path build -Filter "*.vst3" -Recurse | Select-Object -First 1
+          if (-not $p) { throw "VST3 bundle not found" }
+          Compress-Archive -Path $p.FullName -DestinationPath ReverseLab-Windows-VST3.zip -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ReverseLab-Windows-VST3
+          path: ReverseLab-Windows-VST3.zip
+          if-no-files-found: error
